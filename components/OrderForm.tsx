@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { MIN_DRAWINGS, MAX_DRAWINGS, WORDS_PER_DRAWING, SECONDS_PER_DRAWING, priceFor, formatCzk, VOICES, Voice } from '@/lib/config';
 
+const STEPS = ['Kresby', 'Pohádka', 'Hlas', 'Kontakt a platba'];
+
 type Drawing = { id: string; file: File; url: string };
 
 // Zmenší fotku na rozumnou velikost a převede ji na JPEG (zvládne i HEIC z iPhonu v Safari).
@@ -30,6 +32,7 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
   const [busy, setBusy] = useState<'' | 'story' | 'pay'>('');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
+  const [step, setStep] = useState(0);
 
   const n = drawings.length;
   const okCount = n >= MIN_DRAWINGS && n <= MAX_DRAWINGS;
@@ -105,100 +108,151 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
     }
   }
 
-  return (
-    <div className="form">
-      {cancelled && <div className="notice">Platba byla zrušena. Objednávku můžete dokončit znovu.</div>}
+  const storyOk = parts.length === n && parts.every((p) => p.trim().length >= 3);
+  const stepError = [
+    okCount ? '' : n < MIN_DRAWINGS ? `Nahrajte ještě ${MIN_DRAWINGS - n} ${MIN_DRAWINGS - n === 1 ? 'kresbu' : 'kresby'}.` : '',
+    storyOk ? '' : 'Nechte napsat pohádku nebo ji napište sami – ke každé kresbě aspoň jednu větu.',
+    voice ? '' : 'Vyberte hlas vypravěče.',
+    '',
+  ];
+  function next() {
+    if (stepError[step]) { setError(stepError[step]); return; }
+    setError('');
+    if (step === 1 && !parts.length) setParts(Array(n).fill(''));
+    setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function back() { setError(''); setStep((s) => Math.max(s - 1, 0)); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
-      <section className="form" aria-labelledby="s1">
-        <h2 id="s1" style={{ margin: 0, fontSize: 28 }}>1. Fotky kreseb</h2>
-        <p style={{ margin: 0 }}>Nahrajte {MIN_DRAWINGS} až {MAX_DRAWINGS} kreseb v pořadí, v jakém mají jít ve videu za sebou. Fotte shora, za denního světla, celý papír a bez stínu přes obrázek.</p>
-        {n > 0 && (
-          <div className="thumbs">
-            {drawings.map((d, i) => (
-              <div className="thumb" key={d.id}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={d.url} alt={`Kresba ${i + 1}`} />
-                <div className="tools">
-                  <span>Kresba {i + 1}</span>
-                  <span style={{ display: 'flex', gap: 4 }}>
-                    <button type="button" className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Posunout kresbu ${i + 1} dopředu`}>←</button>
-                    <button type="button" className="icon-btn" onClick={() => move(i, 1)} disabled={i === n - 1} aria-label={`Posunout kresbu ${i + 1} dozadu`}>→</button>
-                    <button type="button" className="icon-btn" onClick={() => remove(i)} aria-label={`Odebrat kresbu ${i + 1}`}>✕</button>
-                  </span>
+  return (
+    <div>
+      {cancelled && <div className="notice" style={{ marginBottom: 20 }}>Platba byla zrušena. Objednávku můžete dokončit znovu, kresby jen nahrajte ještě jednou.</div>}
+      <ol className="progress" aria-label="Postup objednávky">
+        {STEPS.map((label, i) => (
+          <li key={label} className={i < step ? 'done' : i === step ? 'on' : ''} aria-current={i === step ? 'step' : undefined}>
+            <span className="bar" />{i + 1}. {label}
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <section className="form" aria-labelledby="s1">
+          <h2 id="s1" style={{ margin: 0 }}>Nahrajte kresby</h2>
+          <p style={{ margin: 0 }}>{MIN_DRAWINGS} až {MAX_DRAWINGS} obrázků v pořadí, v jakém mají jít v pohádce za sebou. Pořadí můžete změnit šipkami.</p>
+          <p className="notice" style={{ margin: 0 }}>Foťte shora, za denního světla a celý papír. Stín ruky nebo telefonu přes kresbu by byl vidět i ve videu.</p>
+          {n > 0 && (
+            <div className="thumbs">
+              {drawings.map((d, i) => (
+                <div className="thumb" key={d.id}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={d.url} alt={`Kresba ${i + 1}`} />
+                  <div className="tools">
+                    <span>{i + 1}.</span>
+                    <span style={{ display: 'flex', gap: 4 }}>
+                      <button type="button" className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Posunout kresbu ${i + 1} dopředu`}>←</button>
+                      <button type="button" className="icon-btn" onClick={() => move(i, 1)} disabled={i === n - 1} aria-label={`Posunout kresbu ${i + 1} dozadu`}>→</button>
+                      <button type="button" className="icon-btn" onClick={() => remove(i)} aria-label={`Odebrat kresbu ${i + 1}`}>✕</button>
+                    </span>
+                  </div>
                 </div>
-              </div>
+              ))}
+            </div>
+          )}
+          {n < MAX_DRAWINGS && (
+            <label className="drop">
+              <span style={{ display: 'block', fontWeight: 800, fontSize: 19, marginBottom: 6 }}>{n === 0 ? 'Vyberte fotky kreseb' : 'Přidat další kresbu'}</span>
+              <span className="muted" style={{ fontSize: 15, display: 'block' }}>Fotky z telefonu, JPG nebo PNG</span>
+              <span className="btn btn-small" style={{ marginTop: 14 }} aria-hidden="true">Vybrat soubory</span>
+              <input className="sr-only" type="file" accept="image/*,.heic,.heif" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+            </label>
+          )}
+          <p className="muted" style={{ margin: 0, fontSize: 16 }}>Nahráno {n} z {MAX_DRAWINGS}{okCount ? ` · video kolem ${n * SECONDS_PER_DRAWING} sekund · ${formatCzk(price)}` : ''}</p>
+        </section>
+      )}
+
+      {step === 1 && (
+        <section className="form" aria-labelledby="s2">
+          <h2 id="s2" style={{ margin: 0 }}>O čem bude pohádka</h2>
+          <label className="field">Kdo je na obrázcích
+            <small>Jména, jak jim doma říkáte. Třeba: mamka, taťka, Eliška, děda Franta, pes Rex</small>
+            <input className="input" value={characters} onChange={(e) => setCharacters(e.target.value)} maxLength={600} />
+          </label>
+          <label className="field">Co se na obrázcích děje
+            <small>Pár slov ke každé kresbě, v pořadí. Třeba: „1. Celá rodina doma. 2. Jedeme autem k babičce. 3. Večer koukáme na hvězdy.“</small>
+            <textarea className="textarea" value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={1500} />
+          </label>
+          <div><button type="button" className="btn btn-ghost" onClick={writeStory} disabled={busy !== ''}>
+            {busy === 'story' ? 'Píšu pohádku…' : parts.some((p) => p.trim()) ? 'Napsat pohádku znovu' : 'Napsat pohádku'}</button></div>
+          {(parts.length > 0) && (
+            <div className="form" style={{ gap: 18 }}>
+              <p className="notice" style={{ margin: 0 }}>Tohle přečte vypravěč. Přepište cokoli chcete. Ke každé kresbě se hodí nejvýš {WORDS_PER_DRAWING} slov, aby se text vešel do zhruba {SECONDS_PER_DRAWING} sekund.</p>
+              {parts.map((p, i) => {
+                const w = words(p); const long = w > WORDS_PER_DRAWING + 6;
+                return (
+                  <div className="part" key={i}>
+                    <div className="part-head">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {drawings[i] && <img src={drawings[i].url} alt="" />}
+                      <label htmlFor={`part-${i}`} style={{ fontWeight: 800 }}>Kresba {i + 1} <span className="counter" style={{ color: long ? '#9F4116' : undefined }}>· {w} slov{long ? ' – zkraťte prosím' : ''}</span></label>
+                    </div>
+                    <textarea id={`part-${i}`} className="textarea" style={{ minHeight: 90 }} value={p} maxLength={400}
+                      onChange={(e) => setParts((a) => a.map((x, k) => (k === i ? e.target.value : x)))} />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {!parts.length && <button type="button" className="btn-link" onClick={() => setParts(Array(n).fill(''))} style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'var(--blue)', textDecoration: 'underline', cursor: 'pointer', alignSelf: 'flex-start' }}>Napíšu pohádku vlastními slovy</button>}
+        </section>
+      )}
+
+      {step === 2 && (
+        <section className="form" aria-labelledby="s3">
+          <h2 id="s3" style={{ margin: 0 }}>Kdo bude vyprávět</h2>
+          <div className="radio-row" role="radiogroup" aria-label="Hlas vypravěče">
+            {(Object.keys(VOICES) as Voice[]).map((v) => (
+              <label key={v} className={`radio${voice === v ? ' on' : ''}`}>
+                <input type="radio" name="voice" checked={voice === v} onChange={() => setVoice(v)} />{VOICES[v]}
+              </label>
             ))}
           </div>
-        )}
-        {n < MAX_DRAWINGS && (
-          <label className="drop">
-            <span style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>{n === 0 ? 'Vybrat fotky kreseb' : 'Přidat další kresbu'}</span>
-            <span className="muted" style={{ fontSize: 15, display: 'block' }}>JPG, PNG nebo fotka z telefonu</span>
-            <span className="btn btn-small" style={{ marginTop: 14 }} aria-hidden="true">Vybrat soubory</span>
-            <input className="sr-only" type="file" accept="image/*,.heic,.heif" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-          </label>
-        )}
-        <p className="muted" style={{ margin: 0, fontSize: 16 }}>Nahráno {n} z {MAX_DRAWINGS}. {n > 0 && n < MIN_DRAWINGS ? `Potřebujete ještě ${MIN_DRAWINGS - n}.` : ''}</p>
-      </section>
+          <p className="muted" style={{ margin: 0, fontSize: 16 }}>Klidný český hlas, který pohádku přečte pomalu a srozumitelně. Pod ním hraje hrací skříňka.</p>
+        </section>
+      )}
 
-      <section className="form" aria-labelledby="s2">
-        <h2 id="s2" style={{ margin: '20px 0 0', fontSize: 28 }}>2. O čem je pohádka</h2>
-        <label className="field">Kdo je na obrázcích
-          <small>Jména postav a zvířátek, třeba: mamka, taťka, Eli, pejsek Tea</small>
-          <input className="input" value={characters} onChange={(e) => setCharacters(e.target.value)} maxLength={600} />
-        </label>
-        <label className="field">Co se na obrázcích děje
-          <small>Pár vět ke každé kresbě, v pořadí. Třeba: „1. Celá rodina doma, svítí sluníčko. 2. Jdeme ven, po silnici jezdí auta. 3. U domečku potkáme kočičku a kačku.“</small>
-          <textarea className="textarea" value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={1500} />
-        </label>
-        <div><button type="button" className="btn btn-ghost" onClick={writeStory} disabled={busy !== ''}>
-          {busy === 'story' ? 'Píšu pohádku…' : parts.length ? 'Napsat pohádku znovu' : 'Napsat pohádku'}</button></div>
-        {parts.length > 0 && (
-          <div className="form" style={{ gap: 16 }}>
-            <p className="notice" style={{ margin: 0 }}>Tohle přečte vypravěč. Upravte cokoli chcete. Ke každé kresbě se hodí nejvýš {WORDS_PER_DRAWING} slov, aby se text vešel do zhruba {SECONDS_PER_DRAWING} sekund.</p>
-            {parts.map((p, i) => {
-              const w = words(p);
-              return (
-                <div className="part" key={i}>
-                  <label htmlFor={`part-${i}`}>Kresba {i + 1} <span className="counter" style={{ color: w > WORDS_PER_DRAWING + 6 ? '#A2431A' : undefined }}>· {w} slov{w > WORDS_PER_DRAWING + 6 ? ' – zkraťte prosím' : ''}</span></label>
-                  <textarea id={`part-${i}`} className="textarea" style={{ minHeight: 90 }} value={p} maxLength={400}
-                    onChange={(e) => setParts((a) => a.map((x, k) => (k === i ? e.target.value : x)))} />
-                </div>
-              );
-            })}
+      {step === 3 && (
+        <section className="form" aria-labelledby="s4">
+          <h2 id="s4" style={{ margin: 0 }}>Kam poslat video</h2>
+          <label className="field">Jméno<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" /></label>
+          <label className="field">E-mail <small>sem pošleme odkaz na hotové video</small><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="email" /></label>
+          <div className="recap">
+            <dl>
+              <dt>Kresby</dt><dd>{n}</dd>
+              <dt>Délka videa</dt><dd>kolem {n * SECONDS_PER_DRAWING} sekund</dd>
+              <dt>Vypravěč</dt><dd>{voice ? VOICES[voice] : '–'}</dd>
+              <dt>Dodání</dt><dd>do 3 pracovních dnů e-mailem</dd>
+            </dl>
+          </div>
+          <label className="check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+            <span>Souhlasím s <Link href="/obchodni-podminky" target="_blank">obchodními podmínkami</Link> a beru na vědomí <Link href="/ochrana-osobnich-udaju" target="_blank">zpracování osobních údajů</Link>. Žádám o zahájení výroby hned po zaplacení a beru na vědomí, že video se vyrábí na míru, takže od smlouvy po zahájení výroby nelze odstoupit.</span></label>
+          <label className="check"><input type="checkbox" checked={showcase} onChange={(e) => setShowcase(e.target.checked)} />
+            <span>Nepovinné: video smíte zveřejnit jako ukázku na webu Ožívánek.</span></label>
+        </section>
+      )}
+
+      {error && <div className="error" role="alert" style={{ marginTop: 20 }}>{error}</div>}
+
+      <div className="wizard-nav">
+        <div>{step > 0 ? <button type="button" className="btn btn-ghost btn-small" onClick={back} disabled={busy !== ''}>Zpět</button> : <span />}</div>
+        {step < STEPS.length - 1 ? (
+          <button type="button" className="btn" onClick={next} disabled={busy !== ''}>Pokračovat</button>
+        ) : (
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <span className="total">{formatCzk(price)}</span>
+            <button type="button" className="btn" onClick={pay} disabled={busy !== ''}>{busy === 'pay' ? (progress || 'Pracuji…') : 'Zaplatit kartou'}</button>
           </div>
         )}
-      </section>
-
-      <section className="form" aria-labelledby="s3">
-        <h2 id="s3" style={{ margin: '20px 0 0', fontSize: 28 }}>3. Hlas vypravěče</h2>
-        <div className="radio-row" role="radiogroup" aria-label="Hlas vypravěče">
-          {(Object.keys(VOICES) as Voice[]).map((v) => (
-            <label key={v} className={`radio${voice === v ? ' on' : ''}`}>
-              <input type="radio" name="voice" checked={voice === v} onChange={() => setVoice(v)} />{VOICES[v]}
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section className="form" aria-labelledby="s4">
-        <h2 id="s4" style={{ margin: '20px 0 0', fontSize: 28 }}>4. Kontakt</h2>
-        <label className="field">Jméno<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" /></label>
-        <label className="field">E-mail <small>sem pošleme hotové video</small><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="email" /></label>
-        <label className="check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-          <span>Souhlasím s <Link href="/obchodni-podminky" target="_blank">obchodními podmínkami</Link> a beru na vědomí <Link href="/ochrana-osobnich-udaju" target="_blank">zpracování osobních údajů</Link>. Žádám o zahájení výroby hned po zaplacení a beru na vědomí, že video se vyrábí na míru, takže od smlouvy po zahájení výroby nelze odstoupit.</span></label>
-        <label className="check"><input type="checkbox" checked={showcase} onChange={(e) => setShowcase(e.target.checked)} />
-          <span>Nepovinné: video smíte zveřejnit jako ukázku na webu Ožívánek.</span></label>
-      </section>
-
-      <div className="summary">
-        <div>
-          <div style={{ fontWeight: 700 }}>{okCount ? `Video z ${n} kreseb, kolem ${n * SECONDS_PER_DRAWING} s` : `Video z ${MIN_DRAWINGS}–${MAX_DRAWINGS} kreseb`}</div>
-          <div className="price" style={{ fontSize: 34 }}>{formatCzk(price)}</div>
-        </div>
-        <button type="button" className="btn" onClick={pay} disabled={busy !== ''}>{busy === 'pay' ? (progress || 'Pracuji…') : `Zaplatit ${formatCzk(price)} kartou`}</button>
       </div>
-      {error && <div className="error" role="alert">{error}</div>}
     </div>
   );
 }

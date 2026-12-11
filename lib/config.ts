@@ -28,3 +28,7 @@ export function formatCzk(v: number): string {
 
 export const VOICES = { zena: 'Ženský hlas', muz: 'Mužský hlas' } as const;
 export type Voice = keyof typeof VOICES;
+
+// Vánoce: poslední den objednávky, aby video dorazilo do 23. 12. (3 pracovní dny)
+export const XMAS_ORDER_BY = new Date('2026-12-18T23:59:59+01:00');
+export const XMAS_TEXT = { orderBy: 'pátku 18. prosince', deliverBy: 'středy 23. prosince' };

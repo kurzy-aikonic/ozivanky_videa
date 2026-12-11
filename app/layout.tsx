@@ -1,27 +1,30 @@
+import '@fontsource/baloo-2/700.css';
+import '@fontsource/baloo-2/800.css';
+import '@fontsource/caveat/600.css';
+import '@fontsource/caveat/700.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
 import './globals.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { COMPANY } from '@/lib/config';
+import { CrayonFilter, Sun } from '@/components/Doodles';
 
 export const metadata: Metadata = {
   title: 'Ožívánky – dětská kresba jako pohádka s vypravěčem',
-  description: 'Z fotek dětských kreseb uděláme krátké video: postavičky se hýbou a český vypravěč čte pohádku. Kresba zůstane taková, jak ji dítě nakreslilo.',
+  description: 'Z fotek tří až šesti dětských kreseb uděláme video: postavičky se rozhýbou přesně tak, jak je dítě nakreslilo, a vypravěč přečte pohádku o vaší rodině.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="cs">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet" />
-      </head>
       <body>
+        <CrayonFilter />
         <header className="header">
-          <Link href="/" className="brand">Ožívánky</Link>
+          <Link href="/" className="brand"><Sun />Ožívánky</Link>
           <nav className="nav" aria-label="Hlavní menu">
-            <Link href="/#ukazka">Ukázka</Link>
-            <Link href="/#jak">Jak to funguje</Link>
+                        <Link href="/#jak">Jak to funguje</Link>
             <Link href="/#cenik">Ceník</Link>
             <Link href="/#skolky">Pro školky</Link>
             <Link href="/objednat" className="btn btn-small">Objednat</Link>
