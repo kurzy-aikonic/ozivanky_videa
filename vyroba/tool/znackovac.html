@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ožívánky – značkovač kreseb</title>
+<style>
+  :root { --ink:#1d1d1b; --muted:#6b6b66; --line:#dedbd2; --bg:#f6f4ee; --accent:#d9572b; --ok:#2f7d4f; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header p { margin:0; color:var(--muted); font-size:13px; }
+  main { display:grid; grid-template-columns: 320px 1fr; min-height:calc(100vh - 54px); }
+  aside { border-right:1px solid var(--line); padding:14px 16px; overflow:auto; max-height:calc(100vh - 54px); }
+  section.stage { position:relative; overflow:auto; max-height:calc(100vh - 54px); background:#e9e6dd; }
+  canvas { display:block; cursor:crosshair; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 8px; }
+  h2:first-child { margin-top:0; }
+  button, select, input { font:inherit; }
+  button { border:1px solid var(--line); background:#fff; padding:6px 10px; border-radius:6px; cursor:pointer; }
+  button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:6px 0; }
+  .hint { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:13px; }
+  .hint b { color:var(--accent); }
+  ul.items { list-style:none; padding:0; margin:0; }
+  ul.items li { background:#fff; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:4px 0; font-size:13px; display:flex; justify-content:space-between; gap:6px; align-items:center; }
+  ul.items li span.k { color:var(--muted); }
+  label { font-size:13px; color:var(--muted); }
+  input[type=number] { width:70px; }
+  input[type=text] { width:100%; }
+  .tabs button { font-size:13px; }
+  textarea { width:100%; height:120px; font:12px ui-monospace,monospace; }
+  @media (max-width: 800px) { main { grid-template-columns:1fr; } aside { max-height:none; border-right:0; border-bottom:1px solid var(--line);} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ožívánky – značkovač kreseb</h1>
+  <p>Vyznačíš, co se má na kresbě hýbat. Výsledek je soubor <code>order.yaml</code> pro výrobní skript.</p>
+</header>
+<main>
+<aside>
+  <h2>Scény</h2>
+  <div class="row tabs" id="tabs"></div>
+  <div class="row"><button id="addScene">+ Přidat kresbu</button><input type="file" id="file" accept="image/*" hidden></div>
+  <div id="sceneBox" hidden>
+    <div class="row"><label>Soubor</label> <span id="fname"></span></div>
+    <div class="row"><label>Otočit</label>
+      <button data-rot="-90">↺ 90°</button><button data-rot="90">↻ 90°</button><button data-rot="180">180°</button>
+      <span id="rotLbl" class="k"></span></div>
+    <div class="row"><label>Délka scény (s)</label><input type="number" id="dur" min="6" max="60" step="1" value="15"></div>
+
+    <h2>Nástroj</h2>
+    <div class="row" id="modes">
+      <button data-mode="corners">Rohy papíru</button>
+      <button data-mode="object">Předmět</button>
+      <button data-mode="figure">Postava</button>
+      <button data-mode="erase">Vymazat skvrnu</button>
+    </div>
+    <div class="row" id="objOpts" hidden>
+      <label>Pohyb</label>
+      <select id="effect">
+        <option value="spin">točí se (sluníčko)</option>
+        <option value="drift">pluje (mrak)</option>
+        <option value="pulse">tluče (srdce)</option>
+        <option value="drive">jede zleva doprava (auto)</option>
+        <option value="bounce">poskakuje (zvíře)</option>
+        <option value="waddle">kolébá se (kačka)</option>
+        <option value="sway">pohupuje se</option>
+        <option value="still">stojí</option>
+      </select>
+    </div>
+    <div class="row" id="figOpts" hidden>
+      <label>Pohyb</label>
+      <select id="motion">
+        <option value="jumping_jacks">skáče panáka (potřebuje kostru)</option>
+        <option value="wave_hello">mává (potřebuje kostru)</option>
+        <option value="jumping">skáče (potřebuje kostru)</option>
+        <option value="dab">dab (potřebuje kostru)</option>
+        <option value="sway">jen se pohupuje (bez kostry)</option>
+      </select>
+    </div>
+    <div class="hint" id="hint">Nahraj fotku kresby.</div>
+
+    <h2>Vyznačeno</h2>
+    <ul class="items" id="items"></ul>
+  </div>
+
+  <h2>Vypravěč</h2>
+  <div class="row"><label>Soubor hlasu</label><input type="text" id="voice" value="vypravec.mp3"></div>
+  <div class="row"><label>Hlas začne v</label><input type="number" id="voiceAt" value="1.5" step="0.1"><label>s</label></div>
+  <p class="k" style="font-size:12px;color:var(--muted)">Rozdělení hlasu mezi scény se dá doladit v souboru (část <code>narration.parts</code>).</p>
+
+  <h2>Hotovo</h2>
+  <div class="row"><label>Název videa</label><input type="text" id="outname" value="pohadka.mp4"></div>
+  <div class="row"><button class="primary" id="export">Stáhnout order.yaml</button></div>
+  <textarea id="preview" readonly></textarea>
+</aside>
+<section class="stage"><canvas id="cv" width="10" height="10"></canvas></section>
+</main>
+<script>
+const JOINTS = [
+  ['hip','střed boků (pánev)'], ['torso','střed hrudníku'], ['neck','krk'],
+  ['right_shoulder','rameno vlevo na obrázku'], ['right_elbow','loket vlevo'], ['right_hand','ruka vlevo'],
+  ['left_shoulder','rameno vpravo na obrázku'], ['left_elbow','loket vpravo'], ['left_hand','ruka vpravo'],
+  ['right_hip','kyčel vlevo'], ['right_knee','koleno vlevo'], ['right_foot','chodidlo vlevo'],
+  ['left_hip','kyčel vpravo'], ['left_knee','koleno vpravo'], ['left_foot','chodidlo vpravo']];
+const PARENT = {hip:'root',torso:'hip',neck:'torso',right_shoulder:'torso',right_elbow:'right_shoulder',right_hand:'right_elbow',
+  left_shoulder:'torso',left_elbow:'left_shoulder',left_hand:'left_elbow',right_hip:'root',right_knee:'right_hip',right_foot:'right_knee',
+  left_hip:'root',left_knee:'left_hip',left_foot:'left_knee'};
+const CORNER_NAMES = ['levý horní','pravý horní','levý dolní','pravý dolní'];
+const COLORS = {object:'#d9572b', figure:'#2b6fd9', erase:'#999', corners:'#2f7d4f'};
+
+const scenes = []; let cur = -1, mode = null, drag = null, pending = null; // pending: figure awaiting joints
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+function S(){ return scenes[cur]; }
+function rotatedCanvas(sc){
+  const im = sc.img, r = ((sc.rotate % 360) + 360) % 360;
+  const c = document.createElement('canvas');
+  const sw = (r===90||r===270) ? im.height : im.width, sh = (r===90||r===270) ? im.width : im.height;
+  c.width = sw; c.height = sh; const g = c.getContext('2d');
+  g.translate(sw/2, sh/2); g.rotate(r*Math.PI/180); g.drawImage(im, -im.width/2, -im.height/2);
+  return c;
+}
+function scale(){ return cv.width / S().rc.width; }
+function draw(){
+  if (cur<0) return; const sc = S(), k = scale();
+  ctx.clearRect(0,0,cv.width,cv.height); ctx.drawImage(sc.rc, 0, 0, cv.width, cv.height);
+  ctx.lineWidth = 2; ctx.font = '13px system-ui';
+  const box = (b, col, label) => { ctx.strokeStyle = col; ctx.strokeRect(b[0]*k, b[1]*k, (b[2]-b[0])*k, (b[3]-b[1])*k);
+    ctx.fillStyle = col; ctx.fillText(label, b[0]*k+3, b[1]*k-4); };
+  sc.objects.forEach((o,i) => box(o.box, COLORS.object, `${i+1}. ${effectName(o.effect)}`));
+  sc.erase.forEach(b => box(b, COLORS.erase, 'vymazat'));
+  sc.figures.forEach(f => { box(f.box, COLORS.figure, `${f.name} – ${motionName(f.motion)}`);
+    if (f.joints) { ctx.strokeStyle = '#e0245e';
+      for (const [j,p] of Object.entries(f.joints)) { const q = f.joints[PARENT[j]]; if (q && j!=='root') { ctx.beginPath(); ctx.moveTo(p[0]*k,p[1]*k); ctx.lineTo(q[0]*k,q[1]*k); ctx.stroke(); } }
+      ctx.fillStyle = '#1aa34a'; for (const p of Object.values(f.joints)) { ctx.beginPath(); ctx.arc(p[0]*k,p[1]*k,4,0,7); ctx.fill(); } } });
+  if (sc.corners.length) { ctx.strokeStyle = COLORS.corners; ctx.fillStyle = COLORS.corners;
+    sc.corners.forEach((p,i)=>{ ctx.beginPath(); ctx.arc(p[0]*k,p[1]*k,6,0,7); ctx.fill(); ctx.fillText(CORNER_NAMES[i], p[0]*k+8, p[1]*k+4); });
+    if (sc.corners.length===4){ const [a,b,c,d]=sc.corners; ctx.beginPath(); ctx.moveTo(a[0]*k,a[1]*k); ctx.lineTo(b[0]*k,b[1]*k); ctx.lineTo(d[0]*k,d[1]*k); ctx.lineTo(c[0]*k,c[1]*k); ctx.closePath(); ctx.stroke(); } }
+  if (drag && drag.x1!==undefined) { ctx.setLineDash([5,4]); ctx.strokeStyle = COLORS[mode]||'#000';
+    ctx.strokeRect(drag.x0*k, drag.y0*k, (drag.x1-drag.x0)*k, (drag.y1-drag.y0)*k); ctx.setLineDash([]); }
+}
+function effectName(e){ return $('effect').querySelector(`option[value="${e}"]`)?.textContent.split(' (')[0] || e; }
+function motionName(m){ return $('motion').querySelector(`option[value="${m}"]`)?.textContent.split(' (')[0] || m; }
+function fit(){ if (cur<0) return; const w = document.querySelector('.stage').clientWidth - 4; const rc = S().rc;
+  const k = Math.min(1, w / rc.width); cv.width = Math.round(rc.width*k); cv.height = Math.round(rc.height*k); draw(); }
+function setHint(){
+  const h = $('hint'); if (cur<0) { h.textContent='Nahraj fotku kresby.'; return; }
+  const sc = S();
+  if (pending) { const n = Object.keys(pending.joints).length - (pending.joints.root?1:0);
+    h.innerHTML = `Kostra postavy <b>${pending.name}</b>: klikni na <b>${JOINTS[n][1]}</b> (${n+1}/${JOINTS.length}). Esc = zrušit.`; return; }
+  const t = { corners: sc.corners.length<4 ? `Klikni na <b>${CORNER_NAMES[sc.corners.length]}</b> roh papíru.` : 'Rohy jsou hotové. Nové kliknutí začne znovu.',
+    object: 'Táhni obdélník kolem předmětu (sluníčko, mrak, auto…). Bere se všechno nakreslené, co v něm leží.',
+    figure: 'Táhni obdélník kolem celé postavy. Pak zadáš jméno a případně kostru.',
+    erase: 'Táhni obdélník přes zbytek čáry, který má z pozadí zmizet.' }[mode];
+  h.innerHTML = t || 'Vyber nástroj. Začni rohy papíru, pak předměty a postavy.';
+}
+function list(){
+  const ul = $('items'); ul.innerHTML = ''; if (cur<0) return; const sc = S();
+  const add = (txt, del) => { const li = document.createElement('li'); li.innerHTML = `<span>${txt}</span>`;
+    const b = document.createElement('button'); b.textContent = '×'; b.onclick = () => { del(); refresh(); }; li.appendChild(b); ul.appendChild(li); };
+  if (sc.corners.length) add(`Rohy papíru (${sc.corners.length}/4)`, () => sc.corners = []);
+  sc.objects.forEach((o,i) => add(`Předmět ${i+1}: ${effectName(o.effect)}`, () => sc.objects.splice(i,1)));
+  sc.figures.forEach((f,i) => add(`Postava ${f.name}: ${motionName(f.motion)}${f.motion!=='sway' ? (f.joints && Object.keys(f.joints).length===16 ? ' ✓ kostra' : ' – chybí kostra') : ''}`, () => sc.figures.splice(i,1)));
+  sc.erase.forEach((b,i) => add(`Vymazat skvrnu ${i+1}`, () => sc.erase.splice(i,1)));
+}
+function tabs(){ const t = $('tabs'); t.innerHTML = ''; scenes.forEach((s,i)=>{ const b = document.createElement('button');
+  b.textContent = `Kresba ${i+1}`; b.className = i===cur?'on':''; b.onclick=()=>{ cur=i; pending=null; sync(); }; t.appendChild(b); }); }
+function sync(){ $('sceneBox').hidden = cur<0; if (cur>=0){ $('fname').textContent = S().file; $('dur').value = S().duration; $('rotLbl').textContent = `${S().rotate}°`; }
+  tabs(); fit(); refresh(); }
+function refresh(){ list(); setHint(); draw(); exportPreview(); }
+
+$('addScene').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image();
+  img.onload = () => { scenes.push({file:f.name, img, rotate:0, duration:15, corners:[], objects:[], figures:[], erase:[]});
+    cur = scenes.length-1; S().rc = rotatedCanvas(S()); mode = 'corners'; modesUI(); sync(); };
+  img.src = URL.createObjectURL(f); e.target.value=''; };
+document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { const sc = S(); if (!sc) return;
+  sc.rotate = ((sc.rotate + (+b.dataset.rot)) % 360 + 360) % 360; if (sc.rotate===270) {} sc.rc = rotatedCanvas(sc);
+  sc.corners=[]; sc.objects=[]; sc.figures=[]; sc.erase=[]; sync(); });
+$('dur').onchange = () => { S().duration = +$('dur').value; exportPreview(); };
+function modesUI(){ document.querySelectorAll('#modes button').forEach(b => b.className = b.dataset.mode===mode?'on':'');
+  $('objOpts').hidden = mode!=='object'; $('figOpts').hidden = mode!=='figure'; setHint(); }
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { mode = b.dataset.mode; pending=null; modesUI(); });
+
+function pos(e){ const r = cv.getBoundingClientRect(), k = scale(); return [Math.round((e.clientX-r.left)/k), Math.round((e.clientY-r.top)/k)]; }
+cv.onmousedown = e => { if (cur<0) return; const [x,y] = pos(e);
+  if (pending) { const n = Object.keys(pending.joints).length - (pending.joints.root?1:0); const j = JOINTS[n][0];
+    pending.joints[j] = [x,y]; if (j==='hip') pending.joints.root = [x,y];
+    if (Object.keys(pending.joints).length === 16) pending = null; refresh(); return; }
+  if (mode==='corners') { const sc = S(); if (sc.corners.length>=4) sc.corners=[]; sc.corners.push([x,y]); refresh(); return; }
+  if (['object','figure','erase'].includes(mode)) drag = {x0:x, y0:y}; };
+cv.onmousemove = e => { if (!drag) return; const [x,y] = pos(e); drag.x1=x; drag.y1=y; draw(); };
+window.onmouseup = e => { if (!drag) return; const d = drag; drag = null; if (d.x1===undefined) { draw(); return; }
+  const b = [Math.min(d.x0,d.x1), Math.min(d.y0,d.y1), Math.max(d.x0,d.x1), Math.max(d.y0,d.y1)];
+  if (b[2]-b[0] < 8 || b[3]-b[1] < 8) { draw(); return; }
+  const sc = S();
+  if (mode==='object') sc.objects.push({box:b, effect:$('effect').value});
+  if (mode==='erase') sc.erase.push(b);
+  if (mode==='figure') { const name = (prompt('Jméno postavy (např. mamka, Eli, pejsek):', `postava${sc.figures.length+1}`)||'').trim().replace(/[^\p{L}\p{N}_-]/gu,'_') || `postava${sc.figures.length+1}`;
+    const f = {name, box:b, motion:$('motion').value}; sc.figures.push(f);
+    if (f.motion!=='sway') { f.joints = {}; pending = f; } }
+  refresh(); };
+window.onkeydown = e => { if (e.key==='Escape' && pending) { S().figures = S().figures.filter(f=>f!==pending); pending=null; refresh(); } };
+window.onresize = fit;
+
+function order(){
+  return { output: $('outname').value || 'pohadka.mp4',
+    narration: { file: $('voice').value, parts: [{from:0, at:+$('voiceAt').value}] },
+    scenes: scenes.map(sc => { const o = { image: sc.file, duration: sc.duration };
+      if (sc.rotate) o.rotate = sc.rotate===270 ? -90 : sc.rotate;
+      if (sc.corners.length===4) o.corners = sc.corners;
+      if (sc.objects.length) o.objects = sc.objects.map((x,i)=>({...x, phase: +(i*1.1).toFixed(2)}));
+      if (sc.figures.length) o.figures = sc.figures.map((f,i)=>{ const r = {name:f.name, box:f.box, motion:f.motion};
+        if (f.joints && f.motion!=='sway') r.joints = f.joints; if (f.motion==='sway') r.phase = +(i*1.7).toFixed(2); return r; });
+      if (sc.erase.length) o.erase = sc.erase; return o; }) };
+}
+function exportPreview(){ $('preview').value = JSON.stringify(order(), null, 1); }
+$('export').onclick = () => {
+  const bad = []; scenes.forEach((sc,i)=>{ if (sc.corners.length!==4) bad.push(`kresba ${i+1}: chybí rohy papíru (zkusí se najít samy)`);
+    sc.figures.forEach(f=>{ if (f.motion!=='sway' && (!f.joints || Object.keys(f.joints).length!==16)) bad.push(`kresba ${i+1}: postava ${f.name} nemá celou kostru`); }); });
+  if (bad.length && !confirm('Upozornění:\n' + bad.join('\n') + '\n\nPřesto stáhnout?')) return;
+  const blob = new Blob([JSON.stringify(order(), null, 1)], {type:'text/yaml'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'order.yaml'; a.click(); };
+setHint(); exportPreview();
+</script>
+</body>
+</html>
