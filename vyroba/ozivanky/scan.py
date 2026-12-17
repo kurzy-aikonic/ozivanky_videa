@@ -26,26 +26,74 @@ def _paper_mask(sm):
     ff = pad.copy(); cv2.floodFill(ff, np.zeros((ff.shape[0] + 2, ff.shape[1] + 2), np.uint8), (0, 0), 255)
     return (m | cv2.bitwise_not(ff[1:-1, 1:-1]))
 
-def _iou(quad, mask):
-    q = np.zeros_like(mask); cv2.fillPoly(q, [np.int32(quad)], 255)
-    inter = np.count_nonzero(q & mask); uni = np.count_nonzero(q | mask)
-    return inter / max(uni, 1)
+def _fill(q, shape):
+    z = np.zeros(shape, np.uint8); cv2.fillPoly(z, [np.int32(q)], 255); return z
+
+def _intersect(l1, l2):
+    (r1, t1), (r2, t2) = l1, l2
+    A = np.array([[np.cos(t1), np.sin(t1)], [np.cos(t2), np.sin(t2)]])
+    if abs(np.linalg.det(A)) < 1e-6: return None
+    return np.linalg.solve(A, [r1, r2])
+
+def _line_quads(mask):
+    """Čtyřúhelníky z přímek na hranici papíru (dvě skupiny přímek podle směru)."""
+    pad = cv2.copyMakeBorder(mask, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=0)   # okraj fotky jako hrana papíru
+    edge = cv2.Canny(pad, 50, 150)[2:-2, 2:-2]
+    edge[0, :] = mask[0, :]; edge[-1, :] = mask[-1, :]; edge[:, 0] = mask[:, 0]; edge[:, -1] = mask[:, -1]
+    lines = cv2.HoughLines(edge, 1, np.pi / 180, 60)
+    if lines is None: return []
+    uniq = []
+    for r, t in lines[:80, 0]:
+        if r < 0: r, t = -r, t - np.pi
+        if all(abs(r - r2) > 15 or abs(((t - t2 + np.pi / 2) % np.pi) - np.pi / 2) > 0.08 for r2, t2 in uniq):
+            uniq.append((float(r), float(t)))
+    if len(uniq) < 4: return []
+    ang = np.array([t % np.pi for _, t in uniq])
+    d = np.abs(((ang - ang[0] + np.pi / 2) % np.pi) - np.pi / 2)
+    g1 = [uniq[i] for i in range(len(uniq)) if d[i] < np.pi / 4][:8]
+    g2 = [uniq[i] for i in range(len(uniq)) if d[i] >= np.pi / 4][:8]
+    quads = []
+    for i in range(len(g1)):
+        for j in range(i + 1, len(g1)):
+            for k in range(len(g2)):
+                for l in range(k + 1, len(g2)):
+                    pts = [_intersect(a, b) for a in (g1[i], g1[j]) for b in (g2[k], g2[l])]
+                    if any(p is None for p in pts): continue
+                    quads.append(np.array(pts, np.float32))
+    return quads
 
 def find_paper(im):
-    """Rohy papíru (TL, TR, BL, BR) v pixelech originálu, nebo None."""
+    """Rohy papíru (TL, TR, BL, BR) v pixelech originálu, nebo None.
+    Hledá co největší čtyřúhelník, který leží celý na papíře (nesahá na stůl)."""
     h, w = im.shape[:2]; k = 800 / max(h, w)
     sm = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
     m = _paper_mask(sm)
     if m is None: return None
+    H, W = m.shape
     cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     c = max(cs, key=cv2.contourArea)
     cands = [cv2.boxPoints(cv2.minAreaRect(c))]
     for src in (cv2.convexHull(c), c):
         for eps in np.linspace(0.005, 0.12, 40):
             ap = cv2.approxPolyDP(src, eps * cv2.arcLength(src, True), True)
-            if len(ap) == 4 and cv2.isContourConvex(ap): cands.append(ap.reshape(4, 2))
-    best = max(cands, key=lambda q: _iou(_order(q), m))
-    return (_order(best) / k).tolist()
+            if len(ap) == 4 and cv2.isContourConvex(ap): cands.append(ap.reshape(4, 2).astype(np.float32))
+    cands += _line_quads(m)
+    marea = np.count_nonzero(m)
+    best, best_score = None, -1
+    for q in cands:
+        q = _order(q)
+        if not cv2.isContourConvex(np.int32(q[[0, 1, 3, 2]]).reshape(-1, 1, 2)): continue
+        if (q[:, 0] < -0.15 * W).any() or (q[:, 0] > 1.15 * W).any() or (q[:, 1] < -0.15 * H).any() or (q[:, 1] > 1.15 * H).any(): continue
+        z = _fill(q[[0, 1, 3, 2]], m.shape)
+        area = np.count_nonzero(z)
+        if area < 0.25 * marea: continue
+        inter = np.count_nonzero(z & m)
+        inside = inter / max(area, 1)          # kolik čtyřúhelníku je papír
+        cover = inter / max(marea, 1)          # kolik papíru pokryje
+        score = cover * inside ** 6
+        if score > best_score: best, best_score = q, score
+    if best is None: return None
+    return (best / k).tolist()
 
 def warp(im, corners):
     tl, tr, bl, br = [np.float32(p) for p in corners]
