@@ -55,8 +55,9 @@ export async function POST(req: Request) {
         product_data: { name: `Ožívánky – video z ${count} kreseb`, description: `Pohádka s vypravěčem (${VOICES[voice as keyof typeof VOICES].toLowerCase()})` },
       },
     }],
-    metadata: { order_id: draftId },
-    payment_intent_data: { metadata: { order_id: draftId } },
+    // Stripe účet sdílíme s dalším webem: app odliší naše platby, přípona se ukáže na výpisu z karty.
+    metadata: { order_id: draftId, app: 'ozivanky' },
+    payment_intent_data: { metadata: { order_id: draftId, app: 'ozivanky' }, statement_descriptor_suffix: 'OZIVANKY' },
     success_url: `${origin}/dekujeme?objednavka=${draftId}`,
     cancel_url: `${origin}/objednat?zruseno=1`,
   });

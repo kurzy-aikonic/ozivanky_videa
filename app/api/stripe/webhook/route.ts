@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isUuid } from '@/lib/validate';
 
 export const runtime = 'nodejs';
 
@@ -17,8 +18,10 @@ export async function POST(req: Request) {
   }
   if (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') {
     const s = event.data.object as Stripe.Checkout.Session;
-    const orderId = s.metadata?.order_id;
-    if (orderId && s.payment_status === 'paid') {
+    const orderId = s.metadata?.order_id || '';
+    // Stripe účet je sdílený s jiným webem: cizí platby jen potvrdíme a nic s nimi neděláme.
+    if (s.metadata?.app !== 'ozivanky' || !isUuid(orderId)) return Response.json({ received: true, ignored: true });
+    if (s.payment_status === 'paid') {
       const { error } = await supabaseAdmin().from('orders')
         .update({ status: 'zaplaceno', paid_at: new Date().toISOString() })
         .eq('id', orderId).eq('status', 'ceka_na_platbu');
