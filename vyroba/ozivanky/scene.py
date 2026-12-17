@@ -15,11 +15,11 @@ def effect_matrix(kind, p, t, spr, box, pivot):
         px, py = pivot
         return place(px, py, x0 + px, y0 + py, -t * p.get('speed', 25), 1 + 0.05 * math.sin(t * 3 + ph)), 1
     if kind == 'drift':
-        dx = p.get('dx', 16) * math.sin(2 * math.pi * t / p.get('period', 7) + ph)
-        dy = p.get('dy', 5) * math.sin(2 * math.pi * t / (p.get('period', 7) * 0.7) + ph)
+        dx = p.get('dx', 40) * math.sin(2 * math.pi * t / p.get('period', 7) + ph)
+        dy = p.get('dy', 12) * math.sin(2 * math.pi * t / (p.get('period', 7) * 0.7) + ph)
         return place(0, 0, x0 + dx, y0 + dy), 1
     if kind == 'pulse':
-        s = 1 + p.get('amount', 0.12) * max(0, math.sin(2 * math.pi * t * p.get('rate', 1.1) + ph)) ** 3
+        s = 1 + p.get('amount', 0.2) * max(0, math.sin(2 * math.pi * t * p.get('rate', 1.1) + ph)) ** 3
         return place(w / 2, h / 2, x0 + w / 2, y0 + h / 2, 0, s), 1
     if kind == 'drive':
         P = p.get('period', 5.0); u = ((t + ph) % P) / P
@@ -28,13 +28,18 @@ def effect_matrix(kind, p, t, spr, box, pivot):
         return place(0, 0, x0 + dx, y0 - 4 * abs(math.sin(t * 9 + ph))), fade
     if kind == 'bounce':
         f = p.get('rate', 0.9)
-        return place(w / 2, h / 2, x0 + w / 2, y0 + h / 2 - p.get('height', 12) * abs(math.sin(math.pi * t * f + ph)),
-                     p.get('angle', 6) * math.sin(2 * math.pi * t * f + ph), 1 + 0.06 * math.sin(4 * math.pi * t * f + ph)), 1
+        up = abs(math.sin(math.pi * t * f + ph))
+        M = place(w / 2, h, x0 + w / 2, y0 + h - p.get('height', 40) * up, p.get('angle', 8) * math.sin(2 * math.pi * t * f + ph), 1)
+        # pružení: u země se zmáčkne, ve vzduchu protáhne
+        sq = 1 + p.get('squash', 0.12) * (up - 0.5) * 2
+        S = np.float32([[1 / math.sqrt(sq), 0, 0], [0, sq, 0], [0, 0, 1]])
+        T1 = np.float32([[1, 0, -w / 2], [0, 1, -h], [0, 0, 1]]); T2 = np.float32([[1, 0, w / 2], [0, 1, h], [0, 0, 1]])
+        return (np.vstack([M, [0, 0, 1]]) @ T2 @ S @ T1)[:2].astype(np.float32), 1
     if kind in ('waddle', 'sway'):
         f = p.get('rate', 1.2 if kind == 'waddle' else 0.75)
-        walk = p.get('walk', 25 if kind == 'waddle' else 0) * math.sin(2 * math.pi * t * 0.2 + ph)
-        return place(w / 2, h - 8, x0 + w / 2 + walk, y0 + h - 8 - p.get('hop', 8) * abs(math.sin(2 * math.pi * t * f + ph)),
-                     p.get('angle', 7) * math.sin(2 * math.pi * t * f + ph)), 1
+        walk = p.get('walk', 60 if kind == 'waddle' else 0) * math.sin(2 * math.pi * t * 0.2 + ph)
+        return place(w / 2, h - 8, x0 + w / 2 + walk, y0 + h - 8 - p.get('hop', 16 if kind == 'waddle' else 8) * abs(math.sin(2 * math.pi * t * f + ph)),
+                     p.get('angle', 9) * math.sin(2 * math.pi * t * f + ph)), 1
     if kind == 'still':
         return place(0, 0, x0, y0), 1
     raise ValueError(f'unknown effect {kind}')
@@ -117,9 +122,22 @@ class Scene:
             sh = cv2.GaussianBlur(sh, (0, 0), 14).astype(np.float32) / 255 * 0.22
             self.canvas = (self.canvas * (1 - sh[..., None])).astype(np.uint8)
         self.paper_mask = cv2.warpPerspective(np.full(im.shape[:2], 255, np.uint8), self.H, size, flags=cv2.INTER_LINEAR)
+        # „živá čára“: kresba se 8× za sekundu nepatrně zachvěje, jako ručně kreslený film
+        hh, ww = im.shape[:2]; px = max(hh, ww) / max(W, H)
+        amp = cfg.get('boil', 1.6) * px
+        rng = np.random.default_rng(7); gy, gx = np.mgrid[0:hh, 0:ww].astype(np.float32)
+        self.boil = []
+        for _ in range(3):
+            n2 = [cv2.resize(rng.standard_normal((max(2, hh // 60), max(2, ww // 60))).astype(np.float32), (ww, hh),
+                             interpolation=cv2.INTER_CUBIC) for _ in range(2)]
+            self.boil.append((gx + n2[0] * amp, gy + n2[1] * amp))
+        if amp <= 0: self.boil = []
+        # kamera: pomalé přiblížení a posun během scény
+        self.cam = cfg.get('camera', {'zoom': 0.07})
 
     def frame(self, t):
         c = self.bg.copy()
+        self._t = t
         for it in self.items:
             if it[0] == 'obj':
                 _, kind, p, spr, box, pivot = it
@@ -130,6 +148,16 @@ class Scene:
             else:
                 _, pl, off = it
                 paste(c, pl.frame(t + off), pl.matrix())
+        if self.boil:
+            mx, my = self.boil[int(t * 8) % len(self.boil)]
+            c = cv2.remap(c, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
         out = cv2.warpPerspective(c, self.H, self.size, flags=cv2.INTER_AREA)
         a = self.paper_mask[..., None].astype(np.float32) / 255
-        return (out * a + self.canvas * (1 - a)).astype(np.uint8)
+        fr = (out * a + self.canvas * (1 - a)).astype(np.uint8)
+        z = self.cam.get('zoom', 0) if self.cam else 0
+        if z:
+            W, H = self.size; u = min(1.0, t / max(self.dur, 0.1)); e = u * u * (3 - 2 * u)
+            k = 1 + z * e; cx = W / 2 + self.cam.get('pan_x', 0) * e; cy = H / 2 + self.cam.get('pan_y', 0) * e
+            Z = np.float32([[k, 0, W / 2 - k * cx], [0, k, H / 2 - k * cy]])
+            fr = cv2.warpAffine(fr, Z, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        return fr
