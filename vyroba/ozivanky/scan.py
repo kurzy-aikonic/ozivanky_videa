@@ -13,7 +13,16 @@ def _paper_mask(sm):
     lab = cv2.cvtColor(sm, cv2.COLOR_BGR2LAB)
     L = cv2.GaussianBlur(lab[..., 0], (7, 7), 0)
     thr, _ = cv2.threshold(L, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    m = (L >= thr).astype(np.uint8) * 255
+    a = lab[..., 1].astype(np.int16) - 128; b = lab[..., 2].astype(np.int16) - 128
+    chroma = cv2.GaussianBlur(np.sqrt(a * a + b * b).astype(np.float32), (7, 7), 0)
+    # papír je světlý a bez barvy; barevné věci kolem (žlutá tabulka, nástěnka) ven,
+    # barevná kresba uvnitř papíru se pak vyplní jako díra
+    col = (chroma >= np.median(chroma[L >= thr]) + 14).astype(np.uint8)
+    col = cv2.morphologyEx(col, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, cl = cv2.connectedComponents(col)
+    edge_ids = set(np.unique(np.concatenate([cl[0], cl[-1], cl[:, 0], cl[:, -1]]))) - {0}
+    outside = np.isin(cl, list(edge_ids)) if edge_ids else np.zeros_like(col, bool)
+    m = ((L >= thr) & ~outside).astype(np.uint8) * 255
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)))
     n, lab, st, _ = cv2.connectedComponentsWithStats(m)
@@ -146,11 +155,15 @@ def trim(im, px=None):
     h, w = im.shape[:2]; px = px or max(4, int(min(h, w) * 0.012))
     return im[px:h - px, px:w - px]
 
-def clean_edges(im, band=0.05):
-    """Tmavé zbytky stolu nebo podložky, které se dotýkají okraje, přebarví na bílou."""
+def clean_edges(im, band=0.08):
+    """Tmavé nebo barevné zbytky stolu, podložky či připínáčku, které se dotýkají okraje, přebarví na bílou."""
     h, w = im.shape[:2]; b = max(6, int(min(h, w) * band))
-    L = cv2.cvtColor(im, cv2.COLOR_BGR2LAB)[..., 0]
-    dark = (L < 170).astype(np.uint8)
+    lab3 = cv2.cvtColor(im, cv2.COLOR_BGR2LAB)
+    L = lab3[..., 0]
+    a = lab3[..., 1].astype(np.int16) - 128; bb = lab3[..., 2].astype(np.int16) - 128
+    # tmavé nebo výrazně barevné (připínáček, lepicí páska) u okraje
+    dark = ((L < 170) | (a * a + bb * bb > 900)).astype(np.uint8)
+    dark = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     inner = np.zeros_like(dark); inner[b:h - b, b:w - b] = 1
     n, lab, st, _ = cv2.connectedComponentsWithStats(dark)
     out = im.copy()
@@ -159,7 +172,7 @@ def clean_edges(im, band=0.05):
         touches = x == 0 or y == 0 or x + ww >= w or y + hh >= h
         comp = lab == i
         if touches and not (comp & (inner == 1)).any():
-            out[cv2.dilate(comp.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0] = 255
+            out[cv2.dilate(comp.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0] = 255
     return out
 
 def scan(im, corners=None):
