@@ -31,6 +31,18 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
   const [brief, setBrief] = useState('');
   const [parts, setParts] = useState<string[]>([]);
   const [voice, setVoice] = useState<Voice | ''>('');
+  const [playing, setPlaying] = useState<Voice | ''>('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  function playSample(v: Voice) {
+    const cur = audioRef.current;
+    if (cur) { cur.pause(); audioRef.current = null; }
+    if (playing === v) { setPlaying(''); return; }
+    const a = new Audio(`/hlasy/${v}.mp3`);
+    a.onended = () => { setPlaying(''); audioRef.current = null; };
+    a.onerror = () => { setPlaying(''); audioRef.current = null; };
+    audioRef.current = a; setPlaying(v);
+    a.play().catch(() => { setPlaying(''); audioRef.current = null; });
+  }
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [terms, setTerms] = useState(false);
@@ -233,12 +245,18 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
           <h2 id="krok" tabIndex={-1}>Kdo bude vyprávět</h2>
           <div className="radio-row" role="radiogroup" aria-label="Hlas vypravěče">
             {(Object.keys(VOICES) as Voice[]).map((v) => (
-              <label key={v} className={`radio${voice === v ? ' on' : ''}`}>
-                <input type="radio" name="voice" checked={voice === v} onChange={() => setVoice(v)} />{VOICES[v]}
-              </label>
+              <div key={v} className={`radio voice-opt${voice === v ? ' on' : ''}`}>
+                <label className="voice-pick">
+                  <input type="radio" name="voice" checked={voice === v} onChange={() => setVoice(v)} />{VOICES[v]}
+                </label>
+                <button type="button" className="voice-play" onClick={() => playSample(v)}
+                  aria-label={playing === v ? `Zastavit ukázku: ${VOICES[v]}` : `Poslechnout ukázku: ${VOICES[v]}`}>
+                  {playing === v ? '■ Zastavit' : '▶ Poslechnout'}
+                </button>
+              </div>
             ))}
           </div>
-          <p className="muted">Klidný český hlas, který pohádku přečte pomalu a srozumitelně. Pod ním hraje hrací skříňka.</p>
+          <p className="muted">Klidný český hlas, který pohádku přečte pomalu a srozumitelně. Pod ním hraje hrací skříňka. Ukázka je krátká věta, ve videu hlas čte vaši pohádku.</p>
         </section>
       )}
 
