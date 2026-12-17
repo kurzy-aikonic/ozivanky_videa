@@ -12,7 +12,8 @@ Next.js web s objednávkou: nahrání 3–6 kreseb, AI návrh pohádky, výběr 
 
 ## Kde se co mění
 
-- Ceny, počty kreseb, délka a dodací lhůta: `lib/config.ts`.
+- Ceny, počty kreseb, délka, dodací lhůta a datum účinnosti podmínek (`TERMS_EFFECTIVE`): `lib/config.ts`.
+- Barvy a písma: začátek `app/globals.css`. Ukázkové kresby a smyčky: `public/kresby` (obrázek `.webp` a video `.mp4` se stejným názvem).
 - Pravidla pro psaní pohádky (styl, délka): `app/api/story/route.ts`.
 - Obchodní podmínky a ochrana údajů: `app/obchodni-podminky`, `app/ochrana-osobnich-udaju`. Před spuštěním je nech zkontrolovat právníkem.
 

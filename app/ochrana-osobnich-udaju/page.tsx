@@ -1,13 +1,13 @@
 import { COMPANY } from '@/lib/config';
 
-export const metadata = { title: 'Ochrana osobních údajů – Ožívánky' };
+export const metadata = { title: 'Ochrana osobních údajů', description: 'Jaké údaje Ožívánky zpracovávají, kdo s nimi pracuje a kdy mažeme fotky kreseb.', alternates: { canonical: '/ochrana-osobnich-udaju' } };
 
 export default function Page() {
   return (
-    <section className="section" style={{ paddingTop: 24 }}>
-      <div className="narrow prose">
-        <h1 style={{ fontSize: 44 }}>Ochrana osobních údajů</h1>
-        <p>Správcem osobních údajů je {COMPANY.name}, IČO {COMPANY.ico}, {COMPANY.address}. Kontakt: {COMPANY.email}.</p>
+    <>
+      <div className="page-head"><div className="narrow"><h1>Ochrana osobních údajů</h1></div></div>
+      <div className="narrow prose page">
+        <p>Správcem osobních údajů je {COMPANY.name}, IČO {COMPANY.ico}, {COMPANY.address}.{COMPANY.email && ` Kontakt: ${COMPANY.email}.`}</p>
 
         <h2>Jaké údaje zpracováváme</h2>
         <ul>
@@ -33,6 +33,6 @@ export default function Page() {
         <h2>Vaše práva</h2>
         <p>Máte právo na přístup k údajům, jejich opravu, výmaz, omezení zpracování, přenositelnost a vznést námitku. Souhlas se zveřejněním ukázky můžete kdykoli odvolat e-mailem. Stížnost můžete podat u Úřadu pro ochranu osobních údajů (www.uoou.cz).</p>
       </div>
-    </section>
+    </>
   );
 }

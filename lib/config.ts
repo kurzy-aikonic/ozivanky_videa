@@ -14,8 +14,15 @@ export const COMPANY = {
   address: 'Heydukova 115, 572 01 Polička',
   register: 'spisová značka C 56215 vedená u Krajského soudu v Hradci Králové',
   vat: 'Nejsme plátci DPH.',
-  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || '[E-MAIL]',
+  // Dokud není e-mail v proměnné prostředí, web ho nikde nezobrazí.
+  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || '',
 };
+
+// Datum účinnosti obchodních podmínek, např. '1. ledna 2027'. Prázdné = věta se nezobrazí.
+export const TERMS_EFFECTIVE = '';
+
+export const SITE_URL = process.env.SITE_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
 
 export function priceFor(drawings: number): number {
   const n = Math.min(Math.max(drawings, MIN_DRAWINGS), MAX_DRAWINGS);
@@ -23,7 +30,12 @@ export function priceFor(drawings: number): number {
 }
 
 export function formatCzk(v: number): string {
-  return new Intl.NumberFormat('cs-CZ').format(v) + ' Kč';
+  return new Intl.NumberFormat('cs-CZ').format(v) + '\u00a0Kč';
+}
+
+// 3 kresby, 5 kreseb
+export function drawingsLabel(n: number): string {
+  return `${n}\u00a0${n === 1 ? 'kresba' : n >= 2 && n <= 4 ? 'kresby' : 'kreseb'}`;
 }
 
 export const VOICES = { zena: 'Ženský hlas', muz: 'Mužský hlas' } as const;

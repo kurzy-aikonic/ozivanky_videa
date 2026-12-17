@@ -1,13 +1,13 @@
-import { COMPANY, BASE_PRICE_CZK, EXTRA_PRICE_CZK, MIN_DRAWINGS, MAX_DRAWINGS, DELIVERY_TEXT, formatCzk } from '@/lib/config';
+import { COMPANY, BASE_PRICE_CZK, EXTRA_PRICE_CZK, MIN_DRAWINGS, MAX_DRAWINGS, DELIVERY_TEXT, TERMS_EFFECTIVE, formatCzk } from '@/lib/config';
 
-export const metadata = { title: 'Obchodní podmínky – Ožívánky' };
+export const metadata = { title: 'Obchodní podmínky', description: 'Obchodní podmínky služby Ožívánky: co se objednává, cena, dodání, oprava a reklamace videa.', alternates: { canonical: '/obchodni-podminky' } };
 
 export default function Page() {
   return (
-    <section className="section" style={{ paddingTop: 24 }}>
-      <div className="narrow prose">
-        <h1 style={{ fontSize: 44 }}>Obchodní podmínky</h1>
-        <p>Služba Ožívánky (výroba videa z dětských kreseb) je provozována společností {COMPANY.name}, IČO {COMPANY.ico}, se sídlem {COMPANY.address}, zapsanou v obchodním rejstříku, {COMPANY.register} (dále „provozovatel“). {COMPANY.vat} Kontakt: {COMPANY.email}.</p>
+    <>
+      <div className="page-head"><div className="narrow"><h1>Obchodní podmínky</h1></div></div>
+      <div className="narrow prose page">
+        <p>Služba Ožívánky (výroba videa z dětských kreseb) je provozována společností {COMPANY.name}, IČO {COMPANY.ico}, se sídlem {COMPANY.address}, zapsanou v obchodním rejstříku, {COMPANY.register} (dále „provozovatel“). {COMPANY.vat}{COMPANY.email && ` Kontakt: ${COMPANY.email}.`}</p>
 
         <h2>1. Co se objednává</h2>
         <p>Zákazník objednává výrobu krátkého videa z fotografií {MIN_DRAWINGS} až {MAX_DRAWINGS} kreseb, které sám nahraje. Ve videu se kresby rozpohybují, zazní pohádka čtená vypravěčem a hudba. Text pohádky zákazník před objednáním vidí a může ho upravit; zaplacením potvrzuje jeho konečné znění.</p>
@@ -29,8 +29,8 @@ export default function Page() {
         <p>Zákazník prohlašuje, že má právo kresby a jména v textu použít. Hotové video slouží zákazníkovi k osobnímu použití a ke sdílení. Provozovatel smí video zveřejnit jako ukázku jen se souhlasem, který zákazník udělí v objednávce.</p>
 
         <h2>7. Závěrečná ustanovení</h2>
-        <p>Vztahy neupravené těmito podmínkami se řídí českým právem. Spory se spotřebiteli lze řešit mimosoudně u České obchodní inspekce (www.coi.cz). Tyto podmínky platí od [DATUM ÚČINNOSTI].</p>
+        <p>Vztahy neupravené těmito podmínkami se řídí českým právem. Spory se spotřebiteli lze řešit mimosoudně u České obchodní inspekce (www.coi.cz).{TERMS_EFFECTIVE && ` Tyto podmínky platí od ${TERMS_EFFECTIVE}.`}</p>
       </div>
-    </section>
+    </>
   );
 }
