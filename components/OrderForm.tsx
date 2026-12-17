@@ -52,6 +52,11 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
   const [step, setStep] = useState(0);
+  // ukázka hlasu se zastaví při přechodu na jiný krok i při odchodu ze stránky
+  useEffect(() => {
+    audioRef.current?.pause(); audioRef.current = null; setPlaying('');
+  }, [step]);
+  useEffect(() => () => { audioRef.current?.pause(); audioRef.current = null; }, []);
   const [tried, setTried] = useState(false);
   const top = useRef<HTMLOListElement>(null);
 
