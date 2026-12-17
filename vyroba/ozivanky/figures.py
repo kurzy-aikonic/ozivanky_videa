@@ -43,13 +43,23 @@ def render_ad(work, name, im, box, mask, joints, motion):
     d = os.path.join(work, f'char_{name}'); os.makedirs(d, exist_ok=True)
     x0, y0, x1, y1 = box
     a = ink_alpha(im)[y0:y1, x0:x1].copy(); a[mask == 0] = 0
-    cv2.imwrite(f'{d}/texture.png', np.dstack([im[y0:y1, x0:x1], a]))
+    tex = np.dstack([im[y0:y1, x0:x1], a])
+    # AnimatedDrawings si neporadí s velkou postavou (rozpadne se), proto ji zmenšíme; ADPlayer ji pak zvětší zpět
+    k = min(1.0, 600 / max(mask.shape))
+    if k < 1:
+        tex = cv2.resize(tex, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+        mask = cv2.resize(mask, (tex.shape[1], tex.shape[0]), interpolation=cv2.INTER_NEAREST)
+    # okraj kolem postavy: když se maska dotkne kraje, AnimatedDrawings z ní vykreslí jen půlku
+    P = 24
+    tex = cv2.copyMakeBorder(tex, P, P, P, P, cv2.BORDER_CONSTANT, value=0)
+    mask = cv2.copyMakeBorder(mask, P, P, P, P, cv2.BORDER_CONSTANT, value=0)
+    cv2.imwrite(f'{d}/texture.png', tex)
     cv2.imwrite(f'{d}/mask.png', mask)
     h, w = mask.shape
-    sk = [{'name': j, 'loc': [int(joints[j][0] - x0), int(joints[j][1] - y0)], 'parent': PARENT[j]} for j in JOINTS]
+    sk = [{'name': j, 'loc': [int((joints[j][0] - x0) * k) + P, int((joints[j][1] - y0) * k) + P], 'parent': PARENT[j]} for j in JOINTS]
     yaml.safe_dump({'width': w, 'height': h, 'skeleton': sk}, open(f'{d}/char_cfg.yaml', 'w'))
     out = os.path.join(work, f'frames_{name}')
-    if os.path.exists(f'{out}/dt.txt') and open(f'{out}/key.txt').read() == json.dumps([box, joints, motion]):
+    if os.path.exists(f'{out}/dt.txt') and open(f'{out}/key.txt').read() == json.dumps([box, joints, motion, k, P]):
         return out
     os.makedirs(out, exist_ok=True)
     for f in glob.glob(f'{out}/*.png'): os.remove(f)
@@ -62,7 +72,7 @@ def render_ad(work, name, im, box, mask, joints, motion):
     env = dict(os.environ, PYOPENGL_PLATFORM='osmesa')
     subprocess.run([AD_PY, os.path.join(os.path.dirname(__file__), 'ad_render.py'), p, out], check=True, env=env,
                    cwd=AD_ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    open(f'{out}/key.txt', 'w').write(json.dumps([box, joints, motion]))
+    open(f'{out}/key.txt', 'w').write(json.dumps([box, joints, motion, k, P]))
     return out
 
 class ADPlayer:
