@@ -6,7 +6,7 @@ from . import music
 def run(order_dir, preview=None):
     cfg = yaml.safe_load(open(os.path.join(order_dir, 'order.yaml')))
     work = os.path.join(order_dir, '_work'); os.makedirs(work, exist_ok=True)
-    W, H = cfg.get('size', [1600, 1132]); fps = cfg.get('fps', 30); xf = cfg.get('crossfade', 1.0)
+    W, H = cfg.get('size', [1920, 1080]); fps = cfg.get('fps', 30); xf = cfg.get('crossfade', 1.0)
     scenes = []
     for i, sc in enumerate(cfg['scenes']):
         sc.setdefault('name', f's{i+1}')

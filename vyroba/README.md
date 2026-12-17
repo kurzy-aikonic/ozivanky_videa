@@ -28,7 +28,8 @@ scenes:
   - image: kresba1.jpg
     rotate: 0                  # 0, 90, -90, 180
     duration: 16               # sekundy
-    corners: [[x,y],[x,y],[x,y],[x,y]]   # levý horní, pravý horní, levý dolní, pravý dolní; bez nich se papír hledá sám
+    scan: true                 # fotku nejdřív „naskenuje“ (ořízne, srovná, vybělí); souřadnice pak patří ke skenu
+    corners: [[x,y],[x,y],[x,y],[x,y]]   # místo scan: rohy papíru ručně (levý horní, pravý horní, levý dolní, pravý dolní)
     objects:
       - {box: [x0,y0,x1,y1], effect: spin}     # spin, drift, pulse, drive, bounce, waddle, sway, still
     figures:
@@ -46,6 +47,10 @@ U postavy jde přidat `fill` (mnohoúhelník, který se vyplní jako tělo, nap�
 - systémové `libosmesa6` (vykreslování bez monitoru) a `ffmpeg`
 - fork AnimatedDrawings (`github.com/kurzy-aikonic/AnimatedDrawings`), nainstalovaný přes `pip install -e . --no-deps`
 - proměnné prostředí `AD_ROOT` (složka s AnimatedDrawings) a `AD_PY` (python z prostředí výše)
+
+## Na výšku i na šířku
+
+Video má vždy 1920 × 1080. Papír na šířku vyplní snímek, papír na výšku stojí uprostřed na klidném pozadí se stínem. Poměr stran se nikdy nedeformuje.
 
 ## Omezení
 

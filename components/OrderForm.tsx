@@ -5,16 +5,20 @@ import { MIN_DRAWINGS, MAX_DRAWINGS, WORDS_PER_DRAWING, SECONDS_PER_DRAWING, pri
 
 const STEPS = ['Kresby', 'Pohádka', 'Hlas', 'Kontakt a platba'];
 
-type Drawing = { id: string; file: File; url: string };
+type Drawing = { id: string; file: File; url: string; rot: number };
 
 // Zmenší fotku na rozumnou velikost a převede ji na JPEG (zvládne i HEIC z iPhonu v Safari).
-async function toJpeg(file: File, maxSide = 2400): Promise<Blob> {
-  const bmp = await createImageBitmap(file).catch(() => null);
+async function toJpeg(file: File, rot = 0, maxSide = 3000): Promise<Blob> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
   if (!bmp) throw new Error('Tento obrázek se nedá načíst. Zkuste fotku ve formátu JPG nebo PNG.');
   const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const side = rot % 180 !== 0;
   const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  c.width = side ? h : w; c.height = side ? w : h;
+  const g = c.getContext('2d')!;
+  g.translate(c.width / 2, c.height / 2); g.rotate((rot * Math.PI) / 180);
+  g.drawImage(bmp, -w / 2, -h / 2, w, h);
   return await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Převod obrázku selhal.'))), 'image/jpeg', 0.9));
 }
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
@@ -47,12 +51,15 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
     const room = MAX_DRAWINGS - drawings.length;
     const files = Array.from(list).filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
     if (files.length > room) setError(`Do jednoho videa se vejde nejvýš ${MAX_DRAWINGS} kreseb.`);
-    const add = files.slice(0, Math.max(room, 0)).map((file) => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }));
+    const add = files.slice(0, Math.max(room, 0)).map((file) => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file), rot: 0 }));
     setDrawings((d) => [...d, ...add]);
   }
   function move(i: number, dir: -1 | 1) {
     setDrawings((d) => { const a = [...d]; const j = i + dir; if (j < 0 || j >= a.length) return d; [a[i], a[j]] = [a[j], a[i]]; return a; });
     setParts((p) => { if (!p.length) return p; const a = [...p]; const j = i + dir; if (j < 0 || j >= a.length) return p; [a[i], a[j]] = [a[j], a[i]]; return a; });
+  }
+  function rotate(i: number) {
+    setDrawings((d) => d.map((x, k) => (k === i ? { ...x, rot: (x.rot + 90) % 360 } : x)));
   }
   function remove(i: number) {
     setDrawings((d) => { URL.revokeObjectURL(d[i].url); return d.filter((_, k) => k !== i); });
@@ -94,7 +101,7 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
       if (!up.ok) throw new Error(uj.error);
       for (let i = 0; i < n; i++) {
         setProgress(`Nahrávám kresbu ${i + 1} z ${n}…`);
-        const blob = await toJpeg(drawings[i].file);
+        const blob = await toJpeg(drawings[i].file, drawings[i].rot);
         const r = await fetch(uj.uploads[i].url, { method: 'PUT', headers: { 'content-type': 'image/jpeg', 'x-upsert': 'true' }, body: blob });
         if (!r.ok) throw new Error(`Kresbu ${i + 1} se nepodařilo nahrát. Zkuste to prosím znovu.`);
       }
@@ -141,18 +148,19 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
         <section className="form" aria-labelledby="s1">
           <h2 id="s1" style={{ margin: 0 }}>Nahrajte kresby</h2>
           <p style={{ margin: 0 }}>{MIN_DRAWINGS} až {MAX_DRAWINGS} obrázků v pořadí, v jakém mají jít v pohádce za sebou. Pořadí můžete změnit šipkami.</p>
-          <p className="notice" style={{ margin: 0 }}>Foťte shora, za denního světla a celý papír. Stín ruky nebo telefonu přes kresbu by byl vidět i ve videu.</p>
+          <p className="notice" style={{ margin: 0 }}>Foťte shora, za denního světla a celý papír – klidně na výšku i na šířku. Papír pak ořízneme a vybělíme, aby vypadal jako ze skeneru. Ostrý stín ruky nebo telefonu přes kresbu se ale odstranit nedá. Když je obrázek vzhůru nohama nebo na boku, otočte ho tlačítkem ⟳.</p>
           {n > 0 && (
             <div className="thumbs">
               {drawings.map((d, i) => (
                 <div className="thumb" key={d.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={d.url} alt={`Kresba ${i + 1}`} />
+                  <div className="thumb-img"><img src={d.url} alt={`Kresba ${i + 1}`} style={{ transform: `rotate(${d.rot}deg)` }} /></div>
                   <div className="tools">
                     <span>{i + 1}.</span>
                     <span style={{ display: 'flex', gap: 4 }}>
                       <button type="button" className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Posunout kresbu ${i + 1} dopředu`}>←</button>
                       <button type="button" className="icon-btn" onClick={() => move(i, 1)} disabled={i === n - 1} aria-label={`Posunout kresbu ${i + 1} dozadu`}>→</button>
+                      <button type="button" className="icon-btn" onClick={() => rotate(i)} aria-label={`Otočit kresbu ${i + 1}`} title="Otočit">⟳</button>
                       <button type="button" className="icon-btn" onClick={() => remove(i)} aria-label={`Odebrat kresbu ${i + 1}`}>✕</button>
                     </span>
                   </div>
