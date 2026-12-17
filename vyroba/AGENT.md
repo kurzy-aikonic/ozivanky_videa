@@ -34,8 +34,8 @@ Oprav order.yaml a náhled zopakuj, dokud není čistý.
 ## 4. Hlas
 Pro každou část `story_parts` jeden zvukový soubor (Higgsfield `generate_audio_batch`, model `text2speech_v2`,
 `variant: elevenlabs`, `voice_type: preset`):
-- `zena` → `voice_id` 3c2b83c0-2e0a-5ae8-998a-a5fe71b7eccd (Helena, vyzkoušeno v češtině)
-- `muz` → [MUŽSKÝ HLAS – vybrat a vyzkoušet před prvním použitím]
+- `zena` → `voice_id` 3c2b83c0-2e0a-5ae8-998a-a5fe71b7eccd (Helena, vybral Jiří 17. 12. 2026)
+- `muz` → `voice_id` 30fc8796-ceb6-4a66-b3a7-4a145ef7f346 (Arthur, vybral Jiří 17. 12. 2026)
 Před spuštěním ověř cenu (`estimate_audio_cost`). Stáhni výsledky jako `orders/<id>/cast1.mp3` … a do order.yaml dej
 `narration: {per_scene: [cast1.mp3, cast2.mp3, …]}`. Poslechni si aspoň jednu část (délka, výslovnost jmen).
 
