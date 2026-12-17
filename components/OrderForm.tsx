@@ -29,6 +29,7 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
   const [email, setEmail] = useState('');
   const [terms, setTerms] = useState(false);
   const [showcase, setShowcase] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState<'' | 'story' | 'pay'>('');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
@@ -78,9 +79,10 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
     if (!voice) m.push('hlas vypravěče');
     if (!name.trim()) m.push('jméno');
     if (!/^\S+@\S+\.\S+$/.test(email)) m.push('e-mail');
+    if (!adult) m.push('potvrzení, že je vám 18 let');
     if (!terms) m.push('souhlas s podmínkami');
     return m;
-  }, [okCount, parts, n, voice, name, email, terms]);
+  }, [okCount, parts, n, voice, name, email, terms, adult]);
 
   async function pay() {
     if (missing.length) { setError('Ještě chybí: ' + missing.join(', ') + '.'); return; }
@@ -98,7 +100,7 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
       }
       setProgress('Přesměrovávám na platbu…');
       const co = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ draftId: uj.draftId, count: n, name, email, voice, brief, characters, parts, consentTerms: terms, consentShowcase: showcase }) });
+        body: JSON.stringify({ draftId: uj.draftId, count: n, name, email, voice, brief, characters, parts, consentTerms: terms, consentAdult: adult, consentShowcase: showcase }) });
       const cj = await co.json();
       if (!co.ok || !cj.url) throw new Error(cj.error || 'Platbu se nepodařilo spustit.');
       window.location.href = cj.url;
@@ -233,6 +235,8 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
               <dt>Dodání</dt><dd>do 3 pracovních dnů e-mailem</dd>
             </dl>
           </div>
+          <label className="check"><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+            <span>Je mi 18 let nebo více. Objednávat mohou jen dospělí.</span></label>
           <label className="check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
             <span>Souhlasím s <Link href="/obchodni-podminky" target="_blank">obchodními podmínkami</Link> a beru na vědomí <Link href="/ochrana-osobnich-udaju" target="_blank">zpracování osobních údajů</Link>. Žádám o zahájení výroby hned po zaplacení a beru na vědomí, že video se vyrábí na míru, takže od smlouvy po zahájení výroby nelze odstoupit.</span></label>
           <label className="check"><input type="checkbox" checked={showcase} onChange={(e) => setShowcase(e.target.checked)} />

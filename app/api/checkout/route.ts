@@ -23,6 +23,7 @@ export async function POST(req: Request) {
   if (!isEmail(email)) return bad('Zkontrolujte e-mail.');
   if (!(voice in VOICES)) return bad('Vyberte hlas vypravěče.');
   if (parts.length !== count || parts.some((p) => p.length < 3)) return bad('Text pohádky musí mít část ke každé kresbě.');
+  if (b.consentAdult !== true) return bad('Objednávat mohou jen osoby starší 18 let.');
   if (b.consentTerms !== true) return bad('Je potřeba souhlasit s obchodními podmínkami.');
 
   const sb = supabaseAdmin();

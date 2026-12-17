@@ -11,6 +11,7 @@ export default function Page() {
 
         <h2>1. Co se objednává</h2>
         <p>Zákazník objednává výrobu krátkého videa z fotografií {MIN_DRAWINGS} až {MAX_DRAWINGS} kreseb, které sám nahraje. Ve videu se kresby rozpohybují, zazní pohádka čtená vypravěčem a hudba. Text pohádky zákazník před objednáním vidí a může ho upravit; zaplacením potvrzuje jeho konečné znění.</p>
+        <p>Objednávat mohou jen osoby starší 18 let. Zákazník to při objednávce potvrzuje. Návrh textu pohádky píše umělá inteligence; s ní pracuje jen zákazník při vyplňování objednávky, dítě se na hotové video pouze dívá.</p>
 
         <h2>2. Cena a platba</h2>
         <p>Cena za video ze {MIN_DRAWINGS} kreseb je {formatCzk(BASE_PRICE_CZK)}, každá další kresba stojí {formatCzk(EXTRA_PRICE_CZK)}. Ceny jsou konečné. Platí se předem kartou přes platební bránu Stripe. Smlouva vzniká zaplacením objednávky.</p>
