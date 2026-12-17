@@ -13,8 +13,11 @@ Video odchází zákazníkovi až po schválení Jiřím.
 
 ## 2. Vyznačit kresby (order.yaml)
 Pro každou kresbu:
-1. `python agent/mrizka.py orders/<id>/kresbaN.jpg` a prohlédni výsledek. Leží-li kresba na boku, zkus `90` nebo `-90`.
-2. Najdi 4 rohy papíru (levý horní, pravý horní, levý dolní, pravý dolní) v pixelech originálu.
+1. `python -m ozivanky.scan orders/<id>/kresbaN.jpg` udělá „sken“: najde papír, srovná perspektivu, ořízne a vybělí.
+   Prohlédni `kresbaN_sken.jpg`: papír celý, bez stolu na okrajích. Rodič už kresbu otočil v objednávce; leží-li přesto
+   na boku, dej ve scéně `rotate: 90` nebo `-90`. Když sken nesedí, zadej `corners` ručně a `scan` vynech.
+2. `python agent/mrizka.py orders/<id>/kresbaN_sken.jpg` a ve scéně nastav `scan: true`. Všechny souřadnice
+   (obdélníky, kostry) se pak berou ze skenu.
 3. Předměty (`objects`) s obdélníkem kolem každého: sluníčko `spin`, mrak `drift`, srdce `pulse`, auto/vlak `drive`,
    zvíře `bounce`, pták/kačka `waddle`. Dům, strom, silnice a nápisy nevyznačuj, zůstanou v pozadí.
 4. Postavy (`figures`): s rukama i nohama → `motion: jumping_jacks` (nebo `wave_hello`) a 16 bodů kostry

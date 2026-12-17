@@ -7,16 +7,20 @@ const STEPS = ['Kresby', 'Pohádka', 'Hlas', 'Kontakt a platba'];
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
-type Drawing = { id: string; file: File; url: string };
+type Drawing = { id: string; file: File; url: string; rot: number };
 
 // Zmenší fotku na rozumnou velikost a převede ji na JPEG (zvládne i HEIC z iPhonu v Safari).
-async function toJpeg(file: File, maxSide = 2400): Promise<Blob> {
-  const bmp = await createImageBitmap(file).catch(() => null);
+async function toJpeg(file: File, rot = 0, maxSide = 3000): Promise<Blob> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
   if (!bmp) throw new Error('Tento obrázek se nedá načíst. Zkuste fotku ve formátu JPG nebo PNG.');
   const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const side = rot % 180 !== 0;
   const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  c.width = side ? h : w; c.height = side ? w : h;
+  const g = c.getContext('2d')!;
+  g.translate(c.width / 2, c.height / 2); g.rotate((rot * Math.PI) / 180);
+  g.drawImage(bmp, -w / 2, -h / 2, w, h);
   return await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Převod obrázku selhal.'))), 'image/jpeg', 0.9));
 }
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
@@ -51,12 +55,15 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
     const room = MAX_DRAWINGS - drawings.length;
     const files = Array.from(list).filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
     if (files.length > room) setError(`Do jednoho videa se vejde nejvýš ${MAX_DRAWINGS} kreseb.`);
-    const add = files.slice(0, Math.max(room, 0)).map((file) => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }));
+    const add = files.slice(0, Math.max(room, 0)).map((file) => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file), rot: 0 }));
     setDrawings((d) => [...d, ...add]);
   }
   function move(i: number, dir: -1 | 1) {
     setDrawings((d) => { const a = [...d]; const j = i + dir; if (j < 0 || j >= a.length) return d; [a[i], a[j]] = [a[j], a[i]]; return a; });
     setParts((p) => { if (!p.length) return p; const a = [...p]; const j = i + dir; if (j < 0 || j >= a.length) return p; [a[i], a[j]] = [a[j], a[i]]; return a; });
+  }
+  function rotate(i: number) {
+    setDrawings((d) => d.map((x, k) => (k === i ? { ...x, rot: (x.rot + 90) % 360 } : x)));
   }
   function remove(i: number) {
     setDrawings((d) => { URL.revokeObjectURL(d[i].url); return d.filter((_, k) => k !== i); });
@@ -103,7 +110,7 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
       if (!up.ok) throw new Error(uj.error);
       for (let i = 0; i < n; i++) {
         setProgress(`Nahrávám kresbu ${i + 1} z ${n}…`);
-        const blob = await toJpeg(drawings[i].file);
+        const blob = await toJpeg(drawings[i].file, drawings[i].rot);
         const r = await fetch(uj.uploads[i].url, { method: 'PUT', headers: { 'content-type': 'image/jpeg', 'x-upsert': 'true' }, body: blob });
         if (!r.ok) throw new Error(`Kresbu ${i + 1} se nepodařilo nahrát. Zkuste to prosím znovu.`);
       }
@@ -152,18 +159,20 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
         <section className="form" aria-labelledby="krok">
           <h2 id="krok" tabIndex={-1}>Nahrajte kresby</h2>
           <p>{MIN_DRAWINGS} až {MAX_DRAWINGS} obrázků v pořadí, v jakém mají jít v pohádce za sebou. Pořadí můžete změnit šipkami.</p>
-          <p className="notice">Foťte shora, za denního světla a celý papír. Stín ruky nebo telefonu přes kresbu by byl vidět i ve videu.</p>
+          <p className="notice">Foťte shora, za denního světla a&nbsp;celý papír, klidně na výšku i&nbsp;na šířku. Papír pak ořízneme a&nbsp;vybělíme, aby vypadal jako ze skeneru. Ostrý stín ruky nebo telefonu přes kresbu se ale odstranit nedá.</p>
+          {n > 0 && <p>Je kresba na boku nebo vzhůru nohama? Otočte ji tlačítkem s&nbsp;kulatou šipkou.</p>}
           {n > 0 && (
             <div className="thumbs">
               {drawings.map((d, i) => (
                 <div className="thumb" key={d.id}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={d.url} alt={`Kresba ${i + 1}`} />
+                  <div className="thumb-img">{/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={d.url} alt={`Kresba ${i + 1}`} style={{ transform: `rotate(${d.rot}deg)` }} /></div>
                   <div className="tools">
                     <span>{i + 1}.</span>
                     <span>
                       <button type="button" className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Posunout kresbu ${i + 1} dopředu`}><Icon d="M15 5l-7 7 7 7" /></button>
                       <button type="button" className="icon-btn" onClick={() => move(i, 1)} disabled={i === n - 1} aria-label={`Posunout kresbu ${i + 1} dozadu`}><Icon d="M9 5l7 7-7 7" /></button>
+                      <button type="button" className="icon-btn" onClick={() => rotate(i)} aria-label={`Otočit kresbu ${i + 1}`} title="Otočit"><Icon d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5" /></button>
                       <button type="button" className="icon-btn" onClick={() => remove(i)} aria-label={`Odebrat kresbu ${i + 1}`}><Icon d="M6 6l12 12M18 6L6 18" /></button>
                     </span>
                   </div>
@@ -205,7 +214,7 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
                   <div className="part" key={i}>
                     <div className="part-head">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {drawings[i] && <img src={drawings[i].url} alt="" />}
+                      {drawings[i] && <img src={drawings[i].url} alt="" style={{ transform: `rotate(${drawings[i].rot}deg)` }} />}
                       <label htmlFor={`part-${i}`}>Kresba {i + 1} <span className={`counter${long ? ' long' : ''}`}>· {w} slov{long ? ' – zkraťte prosím' : ''}</span></label>
                     </div>
                     <textarea id={`part-${i}`} className="textarea" value={p} maxLength={400}

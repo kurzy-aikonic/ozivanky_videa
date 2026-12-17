@@ -161,9 +161,10 @@ p:last-child{margin-bottom:0}
 .radio{display:flex;align-items:center;gap:14px;border:2px solid #868CA3;border-radius:10px;padding:20px;background:#fff;cursor:pointer;font-weight:700;font-size:1.15rem}
 .radio input{width:24px;height:24px;margin:0;accent-color:var(--ink)}
 .radio.on{border-color:var(--ink);background:var(--sun)}
-.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:20px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr));gap:20px}
 .thumb{background:#fff;border-radius:3px;padding:8px 8px 10px;box-shadow:0 1px 2px rgb(29 37 66/.2),0 12px 22px -12px rgb(29 37 66/.35);display:flex;flex-direction:column;gap:8px}
-.thumb img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#EEF0F5}
+.thumb-img{aspect-ratio:1;display:grid;place-items:center;background:#EEF0F5;overflow:hidden}
+.thumb-img img{max-width:94%;max-height:94%;object-fit:contain;transition:transform .2s ease}
 .tools{display:flex;justify-content:space-between;align-items:center;font:800 1.4rem/1 var(--display);padding-left:6px}
 .tools>span:last-child{display:flex;gap:4px}
 .icon-btn{border:0;background:#EEF0F5;border-radius:8px;width:44px;height:44px;cursor:pointer;display:grid;place-items:center;color:var(--ink)}
@@ -179,7 +180,7 @@ p:last-child{margin-bottom:0}
 .error{background:#FBE4DD;color:#7A2109;border-radius:8px;padding:16px 18px;font-weight:600}
 .part{display:flex;flex-direction:column;gap:10px}
 .part-head{display:flex;gap:14px;align-items:center}
-.part-head img{width:76px;height:57px;object-fit:cover;border-radius:2px;box-shadow:0 1px 5px rgb(29 37 66/.3)}
+.part-head img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:2px;box-shadow:0 1px 5px rgb(29 37 66/.3)}
 .part-head label{font-weight:700}
 .counter{color:var(--muted);font-weight:400}.counter.long{color:var(--red-dark);font-weight:600}
 .btn-link{font:inherit;font-weight:700;background:none;border:0;padding:10px 0;min-height:44px;text-decoration:underline;text-underline-offset:.18em;cursor:pointer;color:var(--ink);align-self:flex-start}

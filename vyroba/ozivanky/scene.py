@@ -1,6 +1,7 @@
 """One drawing -> animated scene."""
 import math, cv2, numpy as np
-from .ink import ink_alpha, paper_bg, colored_mask, label_mask, find_paper
+from .ink import ink_alpha, paper_bg, colored_mask, label_mask
+from .scan import scan as scan_photo, find_paper
 from .comp import paste, place
 from .figures import figure_mask, figure_sprite, render_ad, ADPlayer
 
@@ -43,6 +44,11 @@ class Scene:
         im = cv2.imread(f"{base}/{cfg['image']}")
         if im is None: raise FileNotFoundError(cfg['image'])
         r = ROT.get(cfg.get('rotate', 0)); im = cv2.rotate(im, r) if r is not None else im
+        if cfg.get('scan') and not cfg.get('corners'):
+            # fotka se nejdřív „naskenuje“: srovnaná a vybělená; souřadnice v order.yaml patří ke skenu
+            im, _ = scan_photo(im)
+            h0, w0 = im.shape[:2]
+            cfg = dict(cfg, corners=[[0, 0], [w0, 0], [0, h0], [w0, h0]])
         self.im, self.size, self.dur = im, size, cfg.get('duration', 14)
         self.corners = cfg.get('corners') or find_paper(im)
         bgp = paper_bg(im); A = ink_alpha(im, bg=bgp); A2 = ink_alpha(im, 5, 28, bg=bgp)
@@ -92,7 +98,25 @@ class Scene:
             remove[y0:y1, x0:x1] |= colored[y0:y1, x0:x1]
         self.bg = cv2.inpaint(im, remove, 7, cv2.INPAINT_TELEA)
         W, H = size
-        self.H = cv2.getPerspectiveTransform(np.float32(self.corners), np.float32([[0, 0], [W, 0], [0, H], [W, H]]))
+        # papír se vejde do snímku se zachovaným poměrem stran (na výšku i na šířku), okolo klidné pozadí
+        c = np.float32(self.corners)
+        pw = (np.linalg.norm(c[1] - c[0]) + np.linalg.norm(c[3] - c[2])) / 2
+        ph = (np.linalg.norm(c[2] - c[0]) + np.linalg.norm(c[3] - c[1])) / 2
+        margin = 0.06
+        sc = min(W * (1 - 2 * margin) / pw, H * (1 - 2 * margin) / ph)
+        if cfg.get('fill', False) or abs((pw / ph) - (W / H)) < 0.08:
+            sc, dw, dh = None, W, H
+        else:
+            dw, dh = pw * sc, ph * sc
+        x0, y0 = (W - dw) / 2, (H - dh) / 2
+        self.H = cv2.getPerspectiveTransform(c, np.float32([[x0, y0], [x0 + dw, y0], [x0, y0 + dh], [x0 + dw, y0 + dh]]))
+        self.canvas = np.full((H, W, 3), (223, 232, 237), np.uint8)   # teplá šedobéžová (BGR)
+        if sc is not None:
+            sh = np.zeros((H, W), np.uint8)
+            cv2.rectangle(sh, (int(x0 + 6), int(y0 + 10)), (int(x0 + dw + 6), int(y0 + dh + 10)), 255, -1)
+            sh = cv2.GaussianBlur(sh, (0, 0), 14).astype(np.float32) / 255 * 0.22
+            self.canvas = (self.canvas * (1 - sh[..., None])).astype(np.uint8)
+        self.paper_mask = cv2.warpPerspective(np.full(im.shape[:2], 255, np.uint8), self.H, size, flags=cv2.INTER_LINEAR)
 
     def frame(self, t):
         c = self.bg.copy()
@@ -106,4 +130,6 @@ class Scene:
             else:
                 _, pl, off = it
                 paste(c, pl.frame(t + off), pl.matrix())
-        return cv2.warpPerspective(c, self.H, self.size, flags=cv2.INTER_AREA)
+        out = cv2.warpPerspective(c, self.H, self.size, flags=cv2.INTER_AREA)
+        a = self.paper_mask[..., None].astype(np.float32) / 255
+        return (out * a + self.canvas * (1 - a)).astype(np.uint8)
