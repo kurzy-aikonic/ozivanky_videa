@@ -269,12 +269,12 @@ export default function OrderForm({ cancelled }: { cancelled: boolean }) {
         <section className="form" aria-labelledby="krok">
           <h2 id="krok" tabIndex={-1}>Kam poslat video</h2>
           <label className="field">Jméno<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" aria-invalid={bad.name} />{bad.name && <span className="field-error">Vyplňte jméno.</span>}</label>
-          <label className="field">E-mail <small>sem pošleme odkaz na hotové video</small><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="email" aria-invalid={bad.email} />{bad.email && <span className="field-error">Zkontrolujte e-mail, odkaz na video pošleme sem.</span>}</label>
+          <label className="field">E-mail <small>Video se vyrábí do 3&nbsp;pracovních dnů, proto vám k objednávce po zaplacení založíme účet. V něm uvidíte, jak výroba pokračuje, a stáhnete si hotové video. Přihlásíte se bez hesla, odkazem na tento e-mail.</small><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="email" aria-invalid={bad.email} />{bad.email && <span className="field-error">Zkontrolujte e-mail, k němu založíme účet s videem.</span>}</label>
           <dl className="recap">
             <div><dt>Kresby</dt><dd>{n}</dd></div>
             <div><dt>Délka videa</dt><dd>kolem {n * SECONDS_PER_DRAWING}&nbsp;sekund</dd></div>
             <div><dt>Vypravěč</dt><dd>{voice ? VOICES[voice] : '–'}</dd></div>
-            <div><dt>Dodání</dt><dd>e-mailem do 3&nbsp;pracovních dnů</dd></div>
+            <div><dt>Dodání</dt><dd>ke stažení v účtu do 3&nbsp;pracovních dnů</dd></div>
           </dl>
           <label className="check"><input type="checkbox" checked={adult} aria-invalid={bad.adult} onChange={(e) => setAdult(e.target.checked)} />
             <span>Je mi 18 let nebo více. Objednávat mohou jen dospělí.{bad.adult && <><br /><span className="field-error">Bez potvrzení věku nejde objednat.</span></>}</span></label>

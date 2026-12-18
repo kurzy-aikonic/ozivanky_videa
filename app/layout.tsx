@@ -36,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <p>Provozuje {COMPANY.name}<br />IČO {COMPANY.ico}, {COMPANY.address}<br />{COMPANY.vat}</p>
             <ul>
               {COMPANY.email && <li><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a></li>}
+              <li><Link href="/moje">Moje ožívánky</Link></li>
               <li><Link href="/obchodni-podminky">Obchodní podmínky</Link></li>
               <li><Link href="/ochrana-osobnich-udaju">Ochrana osobních údajů</Link></li>
             </ul>

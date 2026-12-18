@@ -17,7 +17,7 @@ export default function Page() {
         <p>Cena za video ze {MIN_DRAWINGS} kreseb je {formatCzk(BASE_PRICE_CZK)}, každá další kresba stojí {formatCzk(EXTRA_PRICE_CZK)}. Ceny jsou konečné. Platí se předem kartou přes platební bránu Stripe. Smlouva vzniká zaplacením objednávky.</p>
 
         <h2>3. Dodání</h2>
-        <p>Video dodáme {DELIVERY_TEXT} od zaplacení e-mailem jako odkaz ke stažení souboru MP4. Odkaz je platný nejméně 30 dní.</p>
+        <p>Video dodáme {DELIVERY_TEXT} od zaplacení jako soubor MP4 ke stažení v zákaznickém účtu na webu Ožívánek. Účet založíme automaticky po zaplacení na e-mail z objednávky, přihlášení probíhá odkazem zaslaným e-mailem. O dokončení videa zákazníka informujeme e-mailem. Video je v účtu ke stažení nejméně 30 dní.</p>
 
         <h2>4. Odstoupení od smlouvy</h2>
         <p>Video se vyrábí na míru podle kreseb a textu zákazníka. Zákazník při objednávce výslovně žádá o zahájení výroby ihned po zaplacení a bere na vědomí, že po zahájení výroby nemůže od smlouvy odstoupit (§ 1837 občanského zákoníku). Dokud výroba nezačala, lze objednávku zrušit e-mailem a peníze vrátíme.</p>

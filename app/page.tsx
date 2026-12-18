@@ -104,7 +104,7 @@ export default function Home() {
             <li><h3>Vyfoťte kresby</h3><p>Mobilem, shora, za denního světla. Celý papír, bez stínu ruky.</p></li>
             <li><h3>Napište, kdo je na nich</h3><p>Jména a&nbsp;pár slov ke každé kresbě. Text pohádky se napíše hned a&nbsp;můžete ho upravit.</p></li>
             <li><h3>Vyberte hlas a&nbsp;zaplaťte</h3><p>Ženský nebo mužský vypravěč, platba kartou.</p></li>
-            <li><h3>Do 3&nbsp;pracovních dnů</h3><p>Video vám přijde e-mailem jako odkaz ke stažení.</p></li>
+            <li><h3>Do 3&nbsp;pracovních dnů</h3><p>Až bude video hotové, pošleme vám e-mail a stáhnete si ho ve svém účtu.</p></li>
           </ol>
         </div>
       </section>
