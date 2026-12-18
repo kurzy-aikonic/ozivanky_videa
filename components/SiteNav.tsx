@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import Link from 'next/link';
 
-const LINKS = [['/#ukazka', 'Ukázka'], ['/#jak', 'Jak to funguje'], ['/#cenik', 'Ceník'], ['/#skolky', 'Pro školky']] as const;
+const LINKS = [['/#ukazka', 'Ukázka'], ['/#jak', 'Jak to funguje'], ['/#cenik', 'Ceník'], ['/#skolky', 'Pro školky'], ['/moje', 'Moje ožívánky']] as const;
 
 export default function SiteNav() {
   const menu = useRef<HTMLDetailsElement>(null);

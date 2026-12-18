@@ -60,6 +60,7 @@ Starší cesta jen s vlastní animací: `python -m ozivanky.build orders/<id>` a
 `python agent/odevzdat.py <id> orders/<id>/pohadka.mp4` vypíše odkaz. Pošli ho Jiřímu se jménem zákazníka.
 
 ## 7. Po schválení
-`python agent/schvalit.py <id>` vypíše hotový e-mail pro zákazníka. Připrav ho jako koncept v Gmailu (neodesílej sám),
-po odeslání `python agent/odeslano.py <id>`.
+`python agent/schvalit.py <id>` nastaví „schváleno“ a přes Lettermint pošle zákazníkovi e-mail, že video najde ve svém
+účtu na www.ozivanky.cz/moje (soubor se e-mailem neposílá). Pak sám nastaví „odesláno“. Potřebuje `LETTERMINT_PROJECT_TOKEN`;
+bez něj jen vypíše text e-mailu, ten pak připrav jako koncept v Gmailu (neodesílej sám) a po odeslání `python agent/odeslano.py <id>`.
 Když Jiří chce opravu: uprav order.yaml, znovu krok 5 a 6.
